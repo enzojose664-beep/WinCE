@@ -1,0 +1,34 @@
+name: Build WinCE EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Baixar compilador ARM WinCE (cegcc)
+        run: |
+          wget -q https://github.com/maxkellermann/cegcc-build/releases/download/v2023-03-04/cegcc-build-2023-03-04-linux-amd64.tar.gz || true
+          sudo apt-get update && sudo apt-get install -y curl tar
+
+      - name: Compilar main.c para ARM WinCE
+        run: |
+          if [ -f cegcc-build-2023-03-04-linux-amd64.tar.gz ]; then
+            tar -xzf cegcc-build-2023-03-04-linux-amd64.tar.gz
+            ./opt/mingw32ce/bin/arm-mingw32ce-gcc main.c -o GPS.exe -mwindows -s
+          else
+            echo "Ajuste o link do release do cegcc caso tenha mudado"
+            exit 1
+          fi
+
+      - name: Enviar GPS.exe para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: GPS-WinCE
+          path: GPS.exe
