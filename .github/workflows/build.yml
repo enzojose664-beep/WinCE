@@ -12,20 +12,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Baixar compilador ARM WinCE (cegcc)
+      - name: Instalar dependencias
         run: |
-          wget -q https://github.com/maxkellermann/cegcc-build/releases/download/v2023-03-04/cegcc-build-2023-03-04-linux-amd64.tar.gz || true
-          sudo apt-get update && sudo apt-get install -y curl tar
+          sudo apt-get update
+          sudo apt-get install -y curl jq tar
+
+      - name: Baixar ultima release do cegcc automaticamente
+        run: |
+          URL=$(curl -s https://api.github.com/repos/maxkellermann/cegcc-build/releases/latest \
+            | jq -r '.assets[] | select(.name | test("linux.*amd64|x86_64")) | .browser_download_url' \
+            | head -n 1)
+          echo "Baixando de: $URL"
+          if [ -z "$URL" ] || [ "$URL" = "null" ]; then
+            echo "Nao encontrou release automatica."
+            exit 1
+          fi
+          curl -L "$URL" -o cegcc.tar.gz
+          tar -xzf cegcc.tar.gz
 
       - name: Compilar main.c para ARM WinCE
         run: |
-          if [ -f cegcc-build-2023-03-04-linux-amd64.tar.gz ]; then
-            tar -xzf cegcc-build-2023-03-04-linux-amd64.tar.gz
-            ./opt/mingw32ce/bin/arm-mingw32ce-gcc main.c -o GPS.exe -mwindows -s
-          else
-            echo "Ajuste o link do release do cegcc caso tenha mudado"
+          GCC=$(find . -name "arm-mingw32ce-gcc" -type f | head -n 1)
+          if [ -z "$GCC" ]; then
+            echo "Compilador arm-mingw32ce-gcc nao encontrado"
             exit 1
           fi
+          echo "Usando compilador: $GCC"
+          "$GCC" main.c -o GPS.exe -mwindows -s
 
       - name: Enviar GPS.exe para download
         uses: actions/upload-artifact@v4
